@@ -1,12 +1,12 @@
 ---
-metal_control_plane_ingress_dns: 203.0.113.1.nip.io
-metal_check_api_health_endpoint: http://metal.{{ metal_control_plane_ingress_dns }}:8080/v1/health
+metal_control_plane_gateway_dns: 203.0.113.1.nip.io
+metal_check_api_health_endpoint: http://metal.{{ metal_control_plane_gateway_dns }}:8080/v1/health
 
 metal_api_base_path: "/"
 
-metal_ingress_dns: metal.{{ metal_control_plane_ingress_dns }}
+metal_ingress_dns: metal.{{ metal_control_plane_gateway_dns }}
 
-metal_partition_metal_api_addr: metal.{{ metal_control_plane_ingress_dns }}
+metal_partition_metal_api_addr: metal.{{ metal_control_plane_gateway_dns }}
 metal_partition_metal_api_basepath: "/"
 metal_partition_mgmt_gateway: 203.0.113.1
 
@@ -17,6 +17,12 @@ metal_api_images:
     url: https://images.metal-stack.io/metal-os/stable/firewall/3.0-ubuntu/img.tar.lz4
     features:
       - firewall
+  - id: capms-ubuntu-1.34.5
+    name: Ubuntu 24.04 with Kubernetes 1.34.5
+    description: Ubuntu 24.04 with Kubernetes 1.34.5
+    url: https://images.metal-stack.io/metal-os/pull_requests/396-capi-images/capms-ubuntu/1.34.5/img.tar.lz4
+    features:
+      - machine
   - id: capms-ubuntu-1.34.1
     name: Ubuntu 24.04 with Kubernetes 1.34.1
     description: Ubuntu 24.04 with Kubernetes 1.34.1
@@ -27,12 +33,6 @@ metal_api_images:
     name: Ubuntu 24.04 with Kubernetes 1.33.5
     description: Ubuntu 24.04 with Kubernetes 1.33.5
     url: https://images.metal-stack.io/metal-os/pull_requests/352-capi-images/capms-ubuntu/1.33.5/img.tar.lz4
-    features:
-      - machine
-  - id: capms-ubuntu-1.32.9
-    name: Ubuntu 24.04 with Kubernetes 1.32.9
-    description: Ubuntu 24.04 with Kubernetes 1.32.9
-    url: https://images.metal-stack.io/metal-os/pull_requests/352-capi-images/capms-ubuntu/1.32.9/img.tar.lz4
     features:
       - machine
 

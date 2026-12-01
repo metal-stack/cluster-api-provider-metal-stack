@@ -33,14 +33,14 @@ jobs:
         # DESIRED_VERSION: v0.59.0
 
     - name: Log in to the container registry
-      uses: docker/login-action@v3
+      uses: docker/login-action@v4
       with:
         registry: r.metal-stack.io
         username: ${{ secrets.R_METALSTACK_IO_READ_USER }}
         password: ${{ secrets.R_METALSTACK_IO_READ_PASSWORD }}
 
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         submodules: true
 

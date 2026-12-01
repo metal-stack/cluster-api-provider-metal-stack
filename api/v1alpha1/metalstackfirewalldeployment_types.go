@@ -49,9 +49,9 @@ type MetalStackFirewallDeploymentStatus struct {
 	// +kubebuilder:default=false
 	Ready bool `json:"ready"`
 
-	// Initialization provides information about the initialization status of the MetalStackCluster.
+	// Initialization provides information about the initialization status of the MetalStackFirewallDeployment.
 	// +optional
-	Initialization MetalStackClusterInitializationStatus `json:"initialization,omitzero"`
+	Initialization MetalStackFirewallDeploymentInitializationStatus `json:"initialization,omitzero"`
 
 	// Conditions defines current service state of the MetalStackCluster.
 	// +optional

@@ -11,6 +11,7 @@ rules:
   resources:
   - metalstackclusters
   - metalstackmachines
+  - metalstackmachinetemplates
   verbs:
   - create
   - delete

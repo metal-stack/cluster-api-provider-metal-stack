@@ -16,17 +16,17 @@ jobs:
     steps:
       - name: Draft Release
         id: draft_release
-        uses: release-drafter/release-drafter@v6
+        uses: release-drafter/release-drafter@v7
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Checkout
-        uses: actions/checkout@v2
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version: "1.21"
 
@@ -41,7 +41,7 @@ jobs:
           make release-manifests
 
       - name: Attach release manifests
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: v${{ steps.draft_release.outputs.resolved_version }}
           tag_name: ${{ steps.draft_release.outputs.tag_name }}
