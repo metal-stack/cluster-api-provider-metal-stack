@@ -30,7 +30,7 @@ import (
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/utils/ptr"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
-	capierrors "sigs.k8s.io/cluster-api/errors" //nolint:staticcheck
+	capierrors "sigs.k8s.io/cluster-api/api/deprecated/errors" //nolint:staticcheck
 	"sigs.k8s.io/cluster-api/util"
 	"sigs.k8s.io/cluster-api/util/annotations"
 	"sigs.k8s.io/cluster-api/util/conditions"
@@ -351,8 +351,8 @@ func (r *machineReconciler) reconcile() (ctrl.Result, error) {
 	if r.infraMachine.Spec.ProviderID != "" {
 		m, err = r.findProviderMachine()
 		if errors.Is(err, errProviderMachineNotFound) {
-			r.infraMachine.Status.FailureReason = pointer.Pointer(capierrors.UpdateMachineError)
-			r.infraMachine.Status.FailureMessage = pointer.Pointer("machine has been deleted externally")
+			r.infraMachine.Status.FailureReason = new(capierrors.UpdateMachineError)
+			r.infraMachine.Status.FailureMessage = new("machine has been deleted externally")
 			return ctrl.Result{}, errors.New("machine has been deleted externally")
 		}
 		if err != nil {

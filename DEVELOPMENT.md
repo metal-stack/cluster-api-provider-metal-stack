@@ -46,7 +46,6 @@ clusterctl get kubeconfig metal-test > capms-cluster.kubeconfig
 
 The node's provider ID is provided by the [metal-ccm](https://github.com/metal-stack/metal-ccm), which needs to be deployed into the cluster:
 
-
 If you want to provide service's of type load balancer through MetalLB by the metal-ccm, you need to deploy MetalLB:
 
 ```bash
@@ -56,13 +55,14 @@ kubectl --kubeconfig capms-cluster.kubeconfig apply --kustomize capi-lab/metallb
 That's it!
 
 ## Running the _Kamaji_ flavor
+
 The _Kamaji_ flavor runs [_Kamaji_](https://github.com/clastix/kamaji) inside `kind` as the management cluster and uses `mini-lab` VMs as tenant cluster worker machines.
 It uses `cluster-api-provider-metal-stack` as the infrastructure provider for the tenant clusters, with the `metal-stack` control plane also running inside the `kind` cluster.
 _Kamaji_ is used as the control plane provider and machines are joined using [`CABPK`](https://cluster-api.sigs.k8s.io/reference/glossary.html#cabpk) and `Ignition`.
 
 ![_Kamaji_ Architecture Overview](./capi-lab/mini-lab/docs/overview-kamaji.drawio.svg)
 
-_Kamaji_ is set up based on the [Kamaji on kind](https://kamaji.clastix.io/getting-started/kamaji-kind/) tutorial and the deployed `MetalLB` address pool expects 
+_Kamaji_ is set up based on the [Kamaji on kind](https://kamaji.clastix.io/getting-started/kamaji-kind/) tutorial and the deployed `MetalLB` address pool expects
 the network `172.18.0.0/16` for `kind`.
 
 To run the _Kamaji_ flavor, set the `MINI_LAB_FLAVOR` environment variable to `kamaji` and then run the `make -C capi-lab` command to start the `mini-lab`.
@@ -72,10 +72,11 @@ export MINI_LAB_FLAVOR=kamaji
 make -C capi-lab
 ```
 
-This sets up the `mini-lab` and deploys _Kamaji_ into the `kind` cluster. 
+This sets up the `mini-lab` and deploys _Kamaji_ into the `kind` cluster.
 The management cluster is initialized with the _Kamaji_ control plane provider, installing all the necessary components for _Kamaji_ to run and manage tenant clusters.
 
 To access the `mini-lab` and run commands like `metalctl` and `kubectl`, you need to set up the environment variables by running the following command:
+
 ```bash
 # allows access using metalctl and kubectl
 eval $(make -C capi-lab --silent dev-env)
@@ -100,7 +101,7 @@ make -C capi-lab control-plane-ip
 Now we can create a _Kamaji_ tenant cluster.
 This registers the just created IP in `MetalLB`, then applies the cluster template via `clusterctl`.
 A control plane for the tenant will be created within the `kind` cluster in the `TENANT_NAMESPACE` and made available via the VIP.
-_Kamaji_ will then use the `CAPMS` provider to provision the firewall and worker machines in the `mini-lab` 
+_Kamaji_ will then use the `CAPMS` provider to provision the firewall and worker machines in the `mini-lab`
 and join them to the tenant cluster's control plane via [`CABPK`](https://cluster-api.sigs.k8s.io/reference/glossary.html#cabpk) and `kubeadm`.
 
 ```bash
@@ -108,8 +109,8 @@ export TENANT_NAMESPACE=kamaji-tenant-test
 make -C capi-lab create-kamaji-tenant
 ```
 
-You should now see `metal-stack` machines being provisioned. 
-First the firewall machine, then the worker machine. 
+You should now see `metal-stack` machines being provisioned.
+First the firewall machine, then the worker machine.
 
 After the firewall and worker machines have phoned home, the MTU needs to be fixed to ensure the workers' connectivity to the VIP.
 This is again only necessary because of the virtual network setup of the `mini-lab` and can be skipped when running on real hardware.
@@ -119,11 +120,12 @@ Only then will `kubeadm` and the `kubelet` be able to reach the API server on th
 make -C capi-lab mtu-fix
 ```
 
-For the fixes to take effect, `FRR` needs to be restarted on the worker and firewall machines. 
+For the fixes to take effect, `FRR` needs to be restarted on the worker and firewall machines.
 You can use the `console-machine` `make` target to access the machines' consoles and restart `FRR` there.
 Use `metalctl machine list` to find out the machine IDs if you are unsure which one is the firewall and which one is the worker.
 
 **On the firewall machine:**
+
 ```bash
 make -C capi-lab/mini-lab password-machine01
 make -C capi-lab/mini-lab console-machine01
@@ -132,6 +134,7 @@ sudo systemctl restart frr
 ```
 
 **On the worker machine:**
+
 ```bash
 make -C capi-lab/mini-lab console-machine02
 sudo systemctl restart frr
@@ -145,7 +148,7 @@ sudo systemctl restart kubeadm
 
 Wait until the worker's `kubeadm` and `kubelet` services have reached the API server and the node has joined the cluster.
 
-It is already possible to retrieve the tenant cluster kubeconfig and use it to access the tenant cluster. 
+It is already possible to retrieve the tenant cluster kubeconfig and use it to access the tenant cluster.
 The kubeconfig is stored as a secret in the management cluster, which we can retrieve and decode.
 The following `make` target does exactly that and stores the kubeconfig in the `capi-lab` directory:
 
@@ -153,7 +156,7 @@ The following `make` target does exactly that and stores the kubeconfig in the `
 make -C capi-lab kamaji-tenant-kubeconfig
 ```
 
-The API server in the kubeconfig points to the tenant cluster VIP (`203.0.113.x`). 
+The API server in the kubeconfig points to the tenant cluster VIP (`203.0.113.x`).
 We can now use the tenant kubeconfig to access the tenant cluster, e.g. to see the nodes that have joined:
 
 ```bash
@@ -225,6 +228,7 @@ make test-e2e
 ```
 
 ### To Deploy on the cluster
+
 **Build and push your image to the location specified by `IMG`:**
 
 ```sh
@@ -257,6 +261,7 @@ make -C capi-lab apply-sample-cluster
 ```
 
 ### To Uninstall
+
 **Delete the instances (CRs) from the cluster:**
 
 ```sh
@@ -340,7 +345,7 @@ export WORKER_MACHINE_SIZE=
 
 export CLUSTER_NAME=
 export NAMESPACE=default
-export KUBERNETES_VERSION=v1.32.9
+export KUBERNETES_VERSION=v1.34.5
 
 export CONTROL_PLANE_MACHINE_COUNT=1
 export WORKER_MACHINE_COUNT=1

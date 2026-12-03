@@ -3,7 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.16.4
+    controller-gen.kubebuilder.io/version: v0.21.0
   name: metalstackfirewalldeployments.infrastructure.cluster.x-k8s.io
 spec:
   group: infrastructure.cluster.x-k8s.io
@@ -159,13 +159,13 @@ spec:
                 type: array
               initialization:
                 description: Initialization provides information about the initialization
-                  status of the MetalStackCluster.
+                  status of the MetalStackFirewallDeployment.
                 minProperties: 1
                 properties:
                   provisioned:
                     description: |-
                       Provisioned indicates that the initial provisioning has been completed.
-                      NOTE: this field is part of the Cluster API v1beta2 contract, and it is used to orchestrate initial Cluster provisioning.
+                      NOTE: this field is part of the FirewallDeployment API v1beta2 contract, and it is used to orchestrate initial FirewallDeployment provisioning.
                     type: boolean
                 type: object
               ready:

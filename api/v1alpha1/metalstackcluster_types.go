@@ -21,7 +21,7 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	capierrors "sigs.k8s.io/cluster-api/errors" //nolint:staticcheck
+	capierrors "sigs.k8s.io/cluster-api/api/deprecated/errors" //nolint:staticcheck
 
 	"github.com/metal-stack/metal-lib/pkg/tag"
 )
@@ -84,10 +84,12 @@ type MetalStackFirewallDeploymentRef struct {
 // APIEndpoint represents a reachable Kubernetes API endpoint.
 type APIEndpoint struct {
 	// Host is the hostname on which the API server is serving.
-	Host string `json:"host"`
+	// +optional
+	Host string `json:"host,omitempty"`
 
 	// Port is the port on which the API server is serving.
-	Port int `json:"port"`
+	// +optional
+	Port int `json:"port,omitempty"`
 }
 
 // MetalStackClusterStatus defines the observed state of MetalStackCluster.

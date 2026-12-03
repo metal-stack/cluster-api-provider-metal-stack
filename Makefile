@@ -5,7 +5,7 @@ IMG_TAG_E2E ?= e2e
 IMG ?= ${IMG_NAME}:${IMG_TAG}
 IMG_E2E ?= ${IMG_NAME}:${IMG_TAG_E2E}
 # ENVTEST_K8S_VERSION refers to the version of kubebuilder assets to be downloaded by envtest binary.
-ENVTEST_K8S_VERSION = 1.31.0
+ENVTEST_K8S_VERSION = 1.36.2
 RELEASE_DIR ?= .release
 
 # Get the currently used golang install path (in GOPATH/bin, unless GOBIN is set)
@@ -93,7 +93,7 @@ update-test-crds:
 	go mod tidy
 	rm -rf test/external-crds
 	mkdir -p test/external-crds/cluster-api
-	cp -f $(shell go list -mod=mod -m -f '{{.Dir}}' all | grep sigs.k8s.io/cluster-api@)/config/crd/bases/* test/external-crds/cluster-api
+	cp -f $(shell go list -mod=mod -m -f '{{.Dir}}' all | grep sigs.k8s.io/cluster-api@)/core/config/crd/bases/* test/external-crds/cluster-api
 
 .PHONY: fmt
 fmt: ## Run go fmt against code.
@@ -131,7 +131,7 @@ E2E_METAL_PROJECT_ID ?= "00000000-0000-0000-0000-000000000001"
 E2E_METAL_PROJECT_NAME ?= "test"
 E2E_METAL_PARTITION ?= "mini-lab"
 E2E_METAL_PUBLIC_NETWORK ?= "internet-mini-lab"
-E2E_KUBERNETES_VERSIONS ?= "v1.32.9"
+E2E_KUBERNETES_VERSIONS ?= "v1.34.5"
 E2E_CONTROL_PLANE_MACHINE_IMAGE_PREFIX ?= "capms-ubuntu-"
 E2E_CONTROL_PLANE_MACHINE_SIZE ?= "v1-small-x86"
 E2E_WORKER_MACHINE_IMAGE_PREFIX ?= "capms-ubuntu-"
@@ -286,10 +286,10 @@ GOLANGCI_LINT = $(LOCALBIN)/golangci-lint
 
 ## Tool Versions
 KUSTOMIZE_VERSION ?= v5.4.3
-CONTROLLER_TOOLS_VERSION ?= v0.16.4
-ENVTEST_VERSION ?= release-0.19
-GOLANGCI_LINT_VERSION ?= v2.5.0
-GINKGO_VERSION ?= v2.23.4
+CONTROLLER_TOOLS_VERSION ?= v0.21.0
+ENVTEST_VERSION ?= release-0.24
+GOLANGCI_LINT_VERSION ?= v2.15.0
+GINKGO_VERSION ?= v2.33.0
 
 .PHONY: kustomize
 kustomize: $(KUSTOMIZE) ## Download kustomize locally if necessary.

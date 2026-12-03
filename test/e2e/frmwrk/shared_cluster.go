@@ -292,7 +292,6 @@ func (ec *E2ECluster) Dump(ctx context.Context) {
 	framework.DumpResourcesForCluster(ctx, framework.DumpResourcesForClusterInput{
 		Lister:  ec.E2EContext.Environment.Bootstrap.GetClient(),
 		LogPath: path.Join(ec.E2EContext.Environment.artifactsPath, "clusters", ec.Refs.Cluster.Namespace+"_"+ec.Refs.Cluster.Name),
-		Cluster: ec.Refs.Cluster,
 		Resources: []framework.DumpNamespaceAndGVK{
 			{
 				GVK:       clusterv1.GroupVersion.WithKind("Cluster"),
