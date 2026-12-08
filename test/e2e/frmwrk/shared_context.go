@@ -33,6 +33,7 @@ import (
 
 const (
 	e2eMetalStackProjectIDLabel = "e2e-metal-stack-project-id"
+	e2eDefaultImage             = "ghcr.io/metal-stack/cluster-api-metal-stack-controller:e2e"
 )
 
 type Option func(*E2EContext)
@@ -50,6 +51,8 @@ func NewE2EContext(options ...Option) *E2EContext {
 	_ = capmsv1alpha1.AddToScheme(e2e.Environment.Scheme)
 	// e2e.Environment.Namespaces = map[*corev1.Namespace]context.CancelFunc{}
 
+	overrideE2EImage(e2e.E2EConfig)
+
 	withDefaultEnvironment()(e2e)
 	for _, option := range options {
 		option(e2e)
@@ -66,6 +69,26 @@ func (e2e *E2EContext) envOrVar(name string) string {
 	Expect(val).ToNot(BeEmpty(), fmt.Sprintf("%s must be set in e2e config or environment", name))
 
 	return val
+}
+
+// overrideE2EImage replaces the default e2e controller image in the provider replacements
+// with the image given in E2E_IMAGE, e.g. an image built for a pull request.
+func overrideE2EImage(cfg *clusterctl.E2EConfig) {
+	img := os.Getenv("E2E_IMAGE")
+	if img == "" || img == e2eDefaultImage {
+		return
+	}
+
+	for i := range cfg.Providers {
+		for j := range cfg.Providers[i].Versions {
+			for k := range cfg.Providers[i].Versions[j].Replacements {
+				r := &cfg.Providers[i].Versions[j].Replacements[k]
+				if r.New == e2eDefaultImage {
+					r.New = img
+				}
+			}
+		}
+	}
 }
 
 func withDefaultEnvironment() Option {

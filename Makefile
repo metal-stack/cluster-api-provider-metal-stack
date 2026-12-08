@@ -155,7 +155,7 @@ test-e2e: manifests generate fmt vet ginkgo kustomize
 
 	$(KUSTOMIZE) build $(E2E_TEMPLATES)/upgrade --load-restrictor LoadRestrictionsNone > $(E2E_TEMPLATES)/cluster-template-upgrade.yaml
 	$(KUSTOMIZE) build $(E2E_TEMPLATES)/upgrade-workerless --load-restrictor LoadRestrictionsNone > $(E2E_TEMPLATES)/cluster-template-upgrade-workerless.yaml
-	
+
 	@PATH="$(LOCALBIN):$$PATH" \
 	KUBECONFIG=$(E2E_KUBECONFIG) \
 	METAL_API_URL=$(E2E_METAL_API_URL) \
@@ -167,6 +167,7 @@ test-e2e: manifests generate fmt vet ginkgo kustomize
 	METAL_PUBLIC_NETWORK=$(E2E_METAL_PUBLIC_NETWORK) \
 	E2E_KUBERNETES_VERSIONS=$(E2E_KUBERNETES_VERSIONS) \
 	E2E_CONTROL_PLANE_MACHINE_IMAGE_PREFIX=$(E2E_CONTROL_PLANE_MACHINE_IMAGE_PREFIX) \
+	E2E_IMAGE=$(IMG_E2E) \
 	CONTROL_PLANE_MACHINE_SIZE=$(E2E_CONTROL_PLANE_MACHINE_SIZE) \
 	E2E_WORKER_MACHINE_IMAGE_PREFIX=$(E2E_WORKER_MACHINE_IMAGE_PREFIX) \
 	WORKER_MACHINE_SIZE=$(E2E_WORKER_MACHINE_SIZE) \
