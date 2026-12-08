@@ -20,8 +20,10 @@ import (
 	"github.com/metal-stack/metal-go/api/models"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	clusterctlv1 "sigs.k8s.io/cluster-api/cmd/clusterctl/api/v1alpha3"
 	clusterctlconfig "sigs.k8s.io/cluster-api/cmd/clusterctl/client/config"
 	"sigs.k8s.io/cluster-api/test/framework"
 	"sigs.k8s.io/cluster-api/test/framework/bootstrap"
@@ -71,12 +73,19 @@ func (e2e *E2EContext) envOrVar(name string) string {
 	return val
 }
 
-// overrideE2EImage replaces the default e2e controller image in the provider replacements
+// overrideE2EImage replaces the default e2e controller image in the images to load and the provider replacements
 // with the image given in E2E_IMAGE, e.g. an image built for a pull request.
 func overrideE2EImage(cfg *clusterctl.E2EConfig) {
 	img := os.Getenv("E2E_IMAGE")
 	if img == "" || img == e2eDefaultImage {
 		return
+	}
+
+	// images to be loaded into the kind bootstrap cluster (pulled first if not present locally)
+	for i := range cfg.Images {
+		if cfg.Images[i].Name == e2eDefaultImage {
+			cfg.Images[i].Name = img
+		}
 	}
 
 	for i := range cfg.Providers {
@@ -252,43 +261,70 @@ func (ee *E2EContext) InitManagementCluster(ctx context.Context) {
 		infraProviders = ee.E2EConfig.GetProviderLatestVersionsByContract(ee.Environment.providerContract, clusterctlconfig.MetalStackProviderName)
 	}
 
-	if ee.Environment.providerContractUpgradeFrom == "" {
-		By("Init Management Cluster with " + ee.Environment.providerContract)
-		clusterctl.InitManagementClusterAndWatchControllerLogs(ctx, clusterctl.InitManagementClusterAndWatchControllerLogsInput{
-			ClusterProxy:             ee.Environment.Bootstrap,
-			ClusterctlConfigPath:     ee.Environment.ClusterctlConfigPath,
-			LogFolder:                path.Join(ee.Environment.artifactsPath, "clusters", "bootstrap"),
-			InfrastructureProviders:  infraProviders,
-			AddonProviders:           ee.E2EConfig.GetProviderLatestVersionsByContract(ee.Environment.providerContract, clusterctlconfig.HelmAddonProviderName),
-			BootstrapProviders:       ee.E2EConfig.GetProviderLatestVersionsByContract(ee.Environment.providerContract, clusterctlconfig.KubeadmBootstrapProviderName),
-			ControlPlaneProviders:    ee.E2EConfig.GetProviderLatestVersionsByContract(ee.Environment.providerContract, clusterctlconfig.KubeadmControlPlaneProviderName),
-			DisableMetricsCollection: false,
-		})
-		return
-	}
-
-	By("Init Management Cluster with " + ee.Environment.providerContractUpgradeFrom)
-	clusterctl.InitManagementClusterAndWatchControllerLogs(ctx, clusterctl.InitManagementClusterAndWatchControllerLogsInput{
-		ClusterProxy:             ee.Environment.Bootstrap,
-		ClusterctlConfigPath:     ee.Environment.ClusterctlConfigPath,
-		LogFolder:                path.Join(ee.Environment.artifactsPath, "clusters", "bootstrap"),
-		InfrastructureProviders:  ee.E2EConfig.GetProviderLatestVersionsByContract(ee.Environment.providerContractUpgradeFrom, clusterctlconfig.MetalStackProviderName),
-		AddonProviders:           ee.E2EConfig.GetProviderLatestVersionsByContract(ee.Environment.providerContractUpgradeFrom, clusterctlconfig.HelmAddonProviderName),
-		BootstrapProviders:       ee.E2EConfig.GetProviderLatestVersionsByContract(ee.Environment.providerContractUpgradeFrom, clusterctlconfig.KubeadmBootstrapProviderName),
-		ControlPlaneProviders:    ee.E2EConfig.GetProviderLatestVersionsByContract(ee.Environment.providerContractUpgradeFrom, clusterctlconfig.KubeadmControlPlaneProviderName),
-		DisableMetricsCollection: false,
-	})
-
-	By("Upgrade Management Cluster to " + ee.Environment.providerContract)
-	clusterctl.UpgradeManagementClusterAndWait(ctx, clusterctl.UpgradeManagementClusterAndWaitInput{
+	upgradeInput := clusterctl.UpgradeManagementClusterAndWaitInput{
 		ClusterProxy:            ee.Environment.Bootstrap,
 		ClusterctlConfigPath:    ee.Environment.ClusterctlConfigPath,
 		LogFolder:               path.Join(ee.Environment.artifactsPath, "clusters", "bootstrap"),
+		CoreProvider:            ee.latestProviderVersion(ee.Environment.providerContract, clusterctlconfig.ClusterAPIProviderName),
 		InfrastructureProviders: infraProviders,
 		AddonProviders:          ee.E2EConfig.GetProviderLatestVersionsByContract(ee.Environment.providerContract, clusterctlconfig.HelmAddonProviderName),
 		BootstrapProviders:      ee.E2EConfig.GetProviderLatestVersionsByContract(ee.Environment.providerContract, clusterctlconfig.KubeadmBootstrapProviderName),
 		ControlPlaneProviders:   ee.E2EConfig.GetProviderLatestVersionsByContract(ee.Environment.providerContract, clusterctlconfig.KubeadmControlPlaneProviderName),
-	}, ee.E2EConfig.GetIntervals("default", "wait-control-plane")...)
+	}
+
+	if ee.isManagementClusterInitialized(ctx) {
+		// A long-lived management cluster (e.g. an integration stage) is upgraded the same way an operator would do it.
+		// Note that clusterctl upgrade also reinstalls providers whose version did not change (e.g. the v0.X.99 build
+		// under test), such that the newly built image is rolled out.
+		By("Management Cluster is already initialized, upgrade it to " + ee.Environment.providerContract)
+		clusterctl.UpgradeManagementClusterAndWait(ctx, upgradeInput, ee.E2EConfig.GetIntervals("default", "wait-control-plane")...)
+		return
+	}
+
+	initContract := ee.Environment.providerContract
+	initInfraProviders := infraProviders
+	if ee.Environment.providerContractUpgradeFrom != "" {
+		initContract = ee.Environment.providerContractUpgradeFrom
+		initInfraProviders = ee.E2EConfig.GetProviderLatestVersionsByContract(initContract, clusterctlconfig.MetalStackProviderName)
+	}
+
+	By("Init Management Cluster with " + initContract)
+	clusterctl.InitManagementClusterAndWatchControllerLogs(ctx, clusterctl.InitManagementClusterAndWatchControllerLogsInput{
+		ClusterProxy:             ee.Environment.Bootstrap,
+		ClusterctlConfigPath:     ee.Environment.ClusterctlConfigPath,
+		LogFolder:                path.Join(ee.Environment.artifactsPath, "clusters", "bootstrap"),
+		InfrastructureProviders:  initInfraProviders,
+		AddonProviders:           ee.E2EConfig.GetProviderLatestVersionsByContract(initContract, clusterctlconfig.HelmAddonProviderName),
+		BootstrapProviders:       ee.E2EConfig.GetProviderLatestVersionsByContract(initContract, clusterctlconfig.KubeadmBootstrapProviderName),
+		ControlPlaneProviders:    ee.E2EConfig.GetProviderLatestVersionsByContract(initContract, clusterctlconfig.KubeadmControlPlaneProviderName),
+		DisableMetricsCollection: false,
+	})
+
+	if ee.Environment.providerContractUpgradeFrom == "" {
+		return
+	}
+
+	By("Upgrade Management Cluster to " + ee.Environment.providerContract)
+	clusterctl.UpgradeManagementClusterAndWait(ctx, upgradeInput, ee.E2EConfig.GetIntervals("default", "wait-control-plane")...)
+}
+
+// isManagementClusterInitialized returns true if clusterctl already installed providers into the bootstrap cluster.
+func (ee *E2EContext) isManagementClusterInitialized(ctx context.Context) bool {
+	var installed clusterctlv1.ProviderList
+	err := ee.Environment.Bootstrap.GetClient().List(ctx, &installed)
+	if meta.IsNoMatchError(err) || apierrors.IsNotFound(err) {
+		return false
+	}
+	Expect(err).ToNot(HaveOccurred(), "failed to list installed providers")
+
+	return len(installed.Items) > 0
+}
+
+// latestProviderVersion returns the latest version of the given provider for the contract, e.g. "cluster-api:v1.14.4".
+func (ee *E2EContext) latestProviderVersion(contract, provider string) string {
+	versions := ee.E2EConfig.GetProviderLatestVersionsByContract(contract, provider)
+	Expect(versions).To(HaveLen(1), "expected exactly one version of provider %s for contract %s", provider, contract)
+	return versions[0]
 }
 
 func (ee *E2EContext) Teardown(ctx context.Context) {
