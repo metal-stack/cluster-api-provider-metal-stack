@@ -155,7 +155,8 @@ test-e2e: manifests generate fmt vet ginkgo kustomize
 	$(KUSTOMIZE) build $(E2E_TEMPLATES)/upgrade --load-restrictor LoadRestrictionsNone > $(E2E_TEMPLATES)/cluster-template-upgrade.yaml
 	$(KUSTOMIZE) build $(E2E_TEMPLATES)/upgrade-workerless --load-restrictor LoadRestrictionsNone > $(E2E_TEMPLATES)/cluster-template-upgrade-workerless.yaml
 	
-	@KUBECONFIG=$(E2E_KUBECONFIG) \
+	@PATH="$(LOCALBIN):$$PATH" \
+	KUBECONFIG=$(E2E_KUBECONFIG) \
 	METAL_API_URL=$(E2E_METAL_API_URL) \
 	METAL_API_HMAC=$(E2E_METAL_API_HMAC) \
 	METAL_API_HMAC_AUTH_TYPE=$(E2E_METAL_API_HMAC_AUTH_TYPE) \
