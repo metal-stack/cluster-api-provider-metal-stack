@@ -357,7 +357,7 @@ func (ee *E2EContext) TeardownMetalStackProject(ctx context.Context) {
 				namespace := &corev1.Namespace{}
 				key := client.ObjectKeyFromObject(&ns)
 				return apierrors.IsNotFound(ee.Environment.Bootstrap.GetClient().Get(ctx, key, namespace))
-			}).Should(BeTrue(), func() string {
+			}, ee.E2EConfig.GetIntervals("default", "wait-delete-namespace")...).Should(BeTrue(), func() string {
 				return fmt.Sprintf("timed out waiting for namespace %s to be deleted", ns.Name)
 			})
 		}
