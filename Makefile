@@ -142,7 +142,8 @@ E2E_FIREWALL_NETWORKS ?= "internet-mini-lab"
 ARTIFACTS ?= "$(PWD)/_artifacts"
 E2E_DEFAULT_FLAVOR ?= "calico"
 E2E_PROVIDER_CONTRACT ?= "v1beta2"
-E2E_PROVIDER_CONTRACT_UPGRADE_FROM ?= "v1beta1"
+# Leave empty to skip the management cluster upgrade, e.g. set to "v1beta1" to init with v1beta1 providers and upgrade afterwards
+E2E_PROVIDER_CONTRACT_UPGRADE_FROM ?= ""
 E2E_PROVIDER_VERSION ?= ""
 # Can be something like: basic && !move
 E2E_LABEL_FILTER ?= ""
