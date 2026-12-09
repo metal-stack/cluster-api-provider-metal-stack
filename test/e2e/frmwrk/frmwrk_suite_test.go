@@ -16,6 +16,13 @@ var (
 	e2eCtx *E2EContext
 )
 
+// top-level AfterEach, runs after every spec (note: after the AfterAll of an ordered container)
+var _ = ginkgo.AfterEach(func() {
+	if ginkgo.CurrentSpecReport().Failed() && errorFast() {
+		ginkgo.AbortSuite("aborting suite after failure to keep the resources for investigation (E2E_ERROR_FAST=true)")
+	}
+})
+
 func TestE2E(t *testing.T) {
 	RegisterFailHandler(ginkgo.Fail)
 

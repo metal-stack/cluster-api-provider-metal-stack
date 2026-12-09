@@ -147,6 +147,8 @@ E2E_PROVIDER_CONTRACT_UPGRADE_FROM ?= ""
 E2E_PROVIDER_VERSION ?= ""
 # Can be something like: basic && !move
 E2E_LABEL_FILTER ?= ""
+# Set to "true" to keep the cluster of a failed spec for investigation, the suite is then aborted on the first failure
+E2E_ERROR_FAST ?= "false"
 
 E2E_TEMPLATES := test/e2e/frmwrk/data/clusterctl-templates
 .PHONY: test-e2e
@@ -175,6 +177,7 @@ test-e2e: manifests generate fmt vet ginkgo kustomize
 	FIREWALL_SIZE=$(E2E_FIREWALL_SIZE) \
 	FIREWALL_NETWORKS=$(E2E_FIREWALL_NETWORKS) \
 	ARTIFACTS=$(ARTIFACTS) \
+	E2E_ERROR_FAST=$(E2E_ERROR_FAST) \
 	E2E_DEFAULT_FLAVOR=$(E2E_DEFAULT_FLAVOR) \
 	PROVIDER_CONTRACT=$(E2E_PROVIDER_CONTRACT) \
 	PROVIDER_CONTRACT_UPGRADE_FROM=$(E2E_PROVIDER_CONTRACT_UPGRADE_FROM) \
