@@ -56,9 +56,13 @@ import (
 const (
 	defaultProviderMachineRequeueTime         = time.Second * 30
 	defaultControlPlaneMachineFreeRequeueTime = time.Second * 30
+	noMachineAvailableRequeueTime             = 2 * time.Minute
 )
 
-var errProviderMachineNotFound = errors.New("provider machine not found")
+var (
+	errProviderMachineNotFound = errors.New("provider machine not found")
+	errNoMachineAvailable      = errors.New("no machine available")
+)
 
 // MetalStackMachineReconciler reconciles a MetalStackMachine object
 type MetalStackMachineReconciler struct {
@@ -366,6 +370,17 @@ func (r *machineReconciler) reconcile() (ctrl.Result, error) {
 		}
 	} else {
 		m, err = r.create()
+		if errors.Is(err, errNoMachineAvailable) {
+			// retry with a fixed interval as the exponential backoff on errors grows too large
+			r.log.Info("no machine available for allocation, retrying later", "size", r.infraMachine.Spec.Size, "requeue-after", noMachineAvailableRequeueTime)
+			conditions.Set(r.infraMachine, metav1.Condition{
+				Status:  metav1.ConditionFalse,
+				Type:    v1alpha1.ProviderMachineCreated,
+				Reason:  "NoMachineAvailable",
+				Message: err.Error(),
+			})
+			return ctrl.Result{RequeueAfter: noMachineAvailableRequeueTime}, nil
+		}
 		if err != nil {
 			conditions.Set(r.infraMachine, metav1.Condition{
 				Status:  metav1.ConditionFalse,
@@ -517,11 +532,25 @@ func (r *machineReconciler) create() (*models.V1MachineResponse, error) {
 		UserData:      string(bootstrapSecret.Data["value"]),
 		// TODO: SSHPubKeys, ...
 	}), nil)
+	if isNoMachineAvailable(err) {
+		return nil, fmt.Errorf("failed to allocate machine of size %q in partition %q: %w", r.infraMachine.Spec.Size, r.infraCluster.Spec.Partition, errNoMachineAvailable)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to allocate machine: %w", err)
 	}
 
 	return resp.Payload, nil
+}
+
+func isNoMachineAvailable(err error) bool {
+	var errResp *metalmachine.AllocateMachineDefault
+	if !errors.As(err, &errResp) || errResp.Code() != http.StatusUnprocessableEntity {
+		return false
+	}
+
+	payload := errResp.GetPayload()
+
+	return payload != nil && strings.Contains(payload.Message, "no machine available")
 }
 
 func (r *machineReconciler) getMachineStatus(mr *models.V1MachineResponse) (bool, error) {
