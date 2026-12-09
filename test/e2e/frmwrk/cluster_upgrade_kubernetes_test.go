@@ -4,7 +4,6 @@ import (
 	"context"
 
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
 
 	. "github.com/onsi/ginkgo/v2" //nolint:staticcheck
@@ -66,15 +65,13 @@ var _ = Describe("Upgrade Kubernetes Cluster Version", Ordered, Label("upgrade")
 				SkipConformanceTests:     true,
 				ControlPlaneMachineCount: ptr.To[int64](1),
 				WorkerMachineCount:       ptr.To[int64](0),
-				Flavor:                   ptr.To("upgrade-workerless"),
+				Flavor:                   new("upgrade-workerless"),
 				ControlPlaneWaiters:      clusterctl.ControlPlaneWaiters{},
 				InfrastructureProvider:   new(string),
 				PostNamespaceCreated: func(managementClusterProxy framework.ClusterProxy, workloadClusterNamespace string) {
 					ec.NamespaceName = workloadClusterNamespace
 					ec.Refs.Namespace = &corev1.Namespace{
-						ObjectMeta: metav1.ObjectMeta{
-							Name: workloadClusterNamespace,
-						},
+						Name: workloadClusterNamespace,
 					}
 					err := ec.E2EContext.Environment.Bootstrap.GetClient().Get(ctx, util.ObjectKey(ec.Refs.Namespace), ec.Refs.Namespace)
 					Expect(err).NotTo(HaveOccurred(), "Failed to get workload cluster namespace %s", ec.NamespaceName)

@@ -148,7 +148,7 @@ func (e2e *E2ECluster) SetupControlPlaneIP(ctx context.Context) {
 			fmt.Sprintf("%s=%s.%s", capmsv1alpha1.TagInfraClusterResource, e2e.NamespaceName, e2e.ClusterName),
 			fmt.Sprintf("%s=%s", "e2e-test", e2e.SpecName),
 		},
-		Networkid: ptr.To(e2e.E2EContext.Environment.publicNetwork),
+		Networkid: new(e2e.E2EContext.Environment.publicNetwork),
 		Type:      ptr.To(metalmodels.V1IPAllocateRequestTypeStatic),
 	}
 

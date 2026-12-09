@@ -121,10 +121,8 @@ func (r *MetalStackMachineReconciler) Reconcile(ctx context.Context, req ctrl.Re
 	}
 
 	infraCluster := &v1alpha1.MetalStackCluster{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      cluster.Spec.InfrastructureRef.Name,
-			Namespace: cluster.Namespace,
-		},
+		Name:      cluster.Spec.InfrastructureRef.Name,
+		Namespace: cluster.Namespace,
 	}
 	err = r.Client.Get(ctx, client.ObjectKeyFromObject(infraCluster), infraCluster)
 	if apierrors.IsNotFound(err) {
@@ -497,10 +495,8 @@ func (r *machineReconciler) delete() (ctrl.Result, error) {
 
 func (r *machineReconciler) create() (*models.V1MachineResponse, error) {
 	bootstrapSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      *r.clusterMachine.Spec.Bootstrap.DataSecretName,
-			Namespace: r.infraMachine.Namespace,
-		},
+		Name:      *r.clusterMachine.Spec.Bootstrap.DataSecretName,
+		Namespace: r.infraMachine.Namespace,
 	}
 	err := r.client.Get(r.ctx, client.ObjectKeyFromObject(bootstrapSecret), bootstrapSecret)
 	if err != nil {
@@ -511,7 +507,7 @@ func (r *machineReconciler) create() (*models.V1MachineResponse, error) {
 		ips []string
 		nws = []*models.V1MachineAllocationNetwork{
 			{
-				Autoacquire: ptr.To(true),
+				Autoacquire: new(true),
 				Networkid:   r.infraCluster.Spec.NodeNetworkID,
 			},
 		}

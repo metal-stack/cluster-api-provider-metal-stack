@@ -17,8 +17,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/fields"
 	"k8s.io/apimachinery/pkg/labels"
-	"k8s.io/apimachinery/pkg/types"
-	"k8s.io/utils/ptr"
 
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 	"sigs.k8s.io/cluster-api/util"
@@ -214,10 +212,8 @@ func (r *MetalStackFirewallDeploymentReconciler) metalStackClusterToMetalStackFi
 
 		return []ctrl.Request{
 			{
-				NamespacedName: types.NamespacedName{
-					Namespace: infraCluster.Namespace,
-					Name:      infraCluster.Spec.FirewallDeploymentRef.Name,
-				},
+				Namespace: infraCluster.Namespace,
+				Name:      infraCluster.Spec.FirewallDeploymentRef.Name,
 			},
 		}
 	}
@@ -247,10 +243,8 @@ func (r *MetalStackFirewallDeploymentReconciler) metalStackFirewallTemplateToMet
 		for _, fw := range fwdeployList.Items {
 			log.Info("queueing firewall deployment reconciliation for firewall template change", "firewallDeployment", fw.Name)
 			reqs = append(reqs, ctrl.Request{
-				NamespacedName: types.NamespacedName{
-					Namespace: fw.Namespace,
-					Name:      fw.Name,
-				},
+				Namespace: fw.Namespace,
+				Name:      fw.Name,
 			})
 		}
 		return reqs
@@ -393,7 +387,7 @@ func (r *firewallDeploymentReconciler) ensureFirewallDeployment() error {
 	for _, n := range networkIDs {
 		network := &models.V1MachineAllocationNetwork{
 			Networkid:   &n,
-			Autoacquire: ptr.To(true),
+			Autoacquire: new(true),
 		}
 		networks = append(networks, network)
 	}
@@ -426,13 +420,13 @@ func (r *firewallDeploymentReconciler) ensureFirewallDeployment() error {
 		Hostname:    name,
 		Name:        name,
 		Description: fmt.Sprintf("firewall for cluster %s", r.cluster.GetName()),
-		Partitionid: ptr.To(r.infraCluster.Spec.Partition),
+		Partitionid: new(r.infraCluster.Spec.Partition),
 		Projectid:   &r.infraCluster.Spec.ProjectID,
 		Tags:        tags,
 		SSHPubKeys:  []string{},
 		Networks:    networks,
-		Imageid:     ptr.To(r.firewallTemplate.Spec.Image),
-		Sizeid:      ptr.To(r.firewallTemplate.Spec.Size),
+		Imageid:     new(r.firewallTemplate.Spec.Image),
+		Sizeid:      new(r.firewallTemplate.Spec.Size),
 		FirewallRules: &models.V1FirewallRules{
 			Egress:  egressRules,
 			Ingress: ingressRules,

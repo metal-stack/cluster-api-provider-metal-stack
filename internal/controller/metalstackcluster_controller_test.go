@@ -24,7 +24,6 @@ import (
 	. "github.com/onsi/gomega/gstruct"
 	"github.com/stretchr/testify/mock"
 	"k8s.io/apimachinery/pkg/types"
-	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -52,10 +51,8 @@ var _ = Describe("MetalStackCluster Controller", func() {
 	BeforeEach(func() {
 		ctx, cancel = context.WithCancel(suiteCtx)
 		resource = &v1alpha1.MetalStackCluster{
-			ObjectMeta: metav1.ObjectMeta{
-				Namespace:    "default",
-				GenerateName: resourcePrefix,
-			},
+			Namespace:    "default",
+			GenerateName: resourcePrefix,
 		}
 
 		controllerReconciler = &MetalStackClusterReconciler{
@@ -117,12 +114,10 @@ var _ = Describe("MetalStackCluster Controller", func() {
 
 			By("creating the cluster resource and setting the owner reference")
 			owner := &clusterv1beta2.Cluster{
-				ObjectMeta: metav1.ObjectMeta{
-					GenerateName: "owner-",
-					Namespace:    "default",
-				},
+				GenerateName: "owner-",
+				Namespace:    "default",
 				Spec: clusterv1beta2.ClusterSpec{
-					Paused: ptr.To(true),
+					Paused: new(true),
 				},
 			}
 			Expect(k8sClient.Create(ctx, owner)).To(Succeed())
@@ -265,12 +260,12 @@ var _ = Describe("MetalStackCluster Controller", func() {
 						},
 						Name:        resource.Name + "-control-plane",
 						Description: resource.GetClusterName() + " control plane ip",
-						Networkid:   ptr.To("internet"),
-						Projectid:   ptr.To("test-project"),
-						Type:        ptr.To("ephemeral"),
+						Networkid:   new("internet"),
+						Projectid:   new("test-project"),
+						Type:        new("ephemeral"),
 					})), nil).Return(&metalip.AllocateIPCreated{
 						Payload: &models.V1IPResponse{
-							Ipaddress: ptr.To("192.168.42.1"),
+							Ipaddress: new("192.168.42.1"),
 						},
 					}, nil)
 				},
@@ -290,7 +285,7 @@ var _ = Describe("MetalStackCluster Controller", func() {
 							},
 							Partitionid: "test-partition",
 							Projectid:   "test-project",
-							ID:          ptr.To("test-network"),
+							ID:          new("test-network"),
 							Prefixes:    []string{"192.168.42.0/24"},
 						},
 					}, nil)
@@ -302,7 +297,7 @@ var _ = Describe("MetalStackCluster Controller", func() {
 					})), nil).Return(&metalnetwork.FindNetworksOK{
 						Payload: []*models.V1NetworkResponse{
 							{
-								ID: ptr.To("internet"),
+								ID: new("internet"),
 							},
 						},
 					}, nil)
@@ -474,10 +469,8 @@ var _ = Describe("MetalStackCluster Controller", func() {
 
 func newCluster() *clusterv1beta2.Cluster {
 	return &clusterv1beta2.Cluster{
-		ObjectMeta: metav1.ObjectMeta{
-			GenerateName: "test-cluster",
-			Namespace:    "default",
-		},
+		GenerateName: "test-cluster",
+		Namespace:    "default",
 		Spec: clusterv1beta2.ClusterSpec{
 			InfrastructureRef: clusterv1beta2.ContractVersionedObjectReference{
 				Kind:     "MetalStackCluster",
