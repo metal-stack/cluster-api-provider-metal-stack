@@ -26,7 +26,6 @@ import (
 	"github.com/stretchr/testify/mock"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/types"
-	"k8s.io/utils/ptr"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
@@ -80,10 +79,8 @@ var _ = Describe("MetalStackFirewall Controller", func() {
 	BeforeEach(func() {
 		ctx, cancel = context.WithCancel(suiteCtx)
 		fwDeploy = &v1alpha1.MetalStackFirewallDeployment{
-			ObjectMeta: metav1.ObjectMeta{
-				Namespace: "default",
-				Name:      resourceName,
-			},
+			Namespace: "default",
+			Name:      resourceName,
 			Spec: v1alpha1.MetalStackFirewallDeploymentSpec{
 				AutoUpdate: &v1alpha1.MetalStackFirewallAutoUpdate{
 					MachineImage: false,
@@ -94,10 +91,8 @@ var _ = Describe("MetalStackFirewall Controller", func() {
 			},
 		}
 		fwTemplate = &v1alpha1.MetalStackFirewallTemplate{
-			ObjectMeta: metav1.ObjectMeta{
-				Namespace: "default",
-				Name:      resourceName,
-			},
+			Namespace: "default",
+			Name:      resourceName,
 			Spec: fwv2.FirewallSpec{
 				Size:           "some-size",
 				Image:          "some-image",
@@ -108,10 +103,8 @@ var _ = Describe("MetalStackFirewall Controller", func() {
 			},
 		}
 		cluster = &clusterv1.Cluster{
-			ObjectMeta: metav1.ObjectMeta{
-				Namespace: "default",
-				Name:      resourceName,
-			},
+			Namespace: "default",
+			Name:      resourceName,
 			Spec: clusterv1.ClusterSpec{
 				InfrastructureRef: clusterv1.ContractVersionedObjectReference{
 					Kind:     v1alpha1.MetalStackClusterKind,
@@ -121,15 +114,13 @@ var _ = Describe("MetalStackFirewall Controller", func() {
 			},
 		}
 		infraCluster = &v1alpha1.MetalStackCluster{
-			ObjectMeta: metav1.ObjectMeta{
-				Namespace: "default",
-				Name:      resourceName,
-			},
+			Namespace: "default",
+			Name:      resourceName,
 			Spec: v1alpha1.MetalStackClusterSpec{
 				FirewallDeploymentRef: &v1alpha1.MetalStackFirewallDeploymentRef{
 					Name: resourceName,
 				},
-				NodeNetworkID: ptr.To("some-network-id"),
+				NodeNetworkID: new("some-network-id"),
 				Partition:     "some-partition",
 			},
 		}
@@ -275,7 +266,7 @@ var _ = Describe("MetalStackFirewall Controller", func() {
 			Expect(k8sClient.Create(ctx, fwDeploy)).To(Succeed())
 
 			By("creating the cluster and infra cluster resources")
-			cluster.Spec.Paused = ptr.To(true)
+			cluster.Spec.Paused = new(true)
 			Expect(k8sClient.Create(ctx, cluster)).To(Succeed())
 
 			infraCluster.Spec.FirewallDeploymentRef.Name = fwDeploy.Name
@@ -433,7 +424,7 @@ var _ = Describe("MetalStackFirewall Controller", func() {
 				Firewall: func(m *mock.Mock) {
 					m.On("AllocateFirewall", mock.Anything, nil).Return(&firewall.AllocateFirewallOK{
 						Payload: &models.V1FirewallResponse{
-							ID: ptr.To("firewall-id"),
+							ID: new("firewall-id"),
 						},
 					}, nil)
 				},

@@ -1,5 +1,5 @@
 ---
-apiVersion: cluster.x-k8s.io/v1beta1
+apiVersion: cluster.x-k8s.io/v1beta2
 kind: Cluster
 metadata:
   name: ${CLUSTER_NAME}
@@ -13,15 +13,13 @@ spec:
     pods:
       cidrBlocks: ${POD_CIDR:=["10.240.0.0/12"]}
   controlPlaneRef:
-    apiVersion: controlplane.cluster.x-k8s.io/v1beta1
+    apiGroup: controlplane.cluster.x-k8s.io
     kind: KubeadmControlPlane
     name: ${CLUSTER_NAME}-controlplane
-    namespace: ${NAMESPACE}
   infrastructureRef:
-    apiVersion: infrastructure.cluster.x-k8s.io/v1alpha1
+    apiGroup: infrastructure.cluster.x-k8s.io
     kind: MetalStackCluster
     name: ${CLUSTER_NAME}
-    namespace: ${NAMESPACE}
 ---
 apiVersion: infrastructure.cluster.x-k8s.io/v1alpha1
 kind: MetalStackCluster
@@ -118,31 +116,35 @@ spec:
       image: ${WORKER_MACHINE_IMAGE}
 ---
 kind: KubeadmControlPlane
-apiVersion: controlplane.cluster.x-k8s.io/v1beta1
+apiVersion: controlplane.cluster.x-k8s.io/v1beta2
 metadata:
   name: ${CLUSTER_NAME}-controlplane
 spec:
   replicas: ${CONTROL_PLANE_MACHINE_COUNT}
   version: ${KUBERNETES_VERSION}
   machineTemplate:
-    nodeDrainTimeout: 10m
-    infrastructureRef:
-      kind: MetalStackMachineTemplate
-      apiVersion: infrastructure.cluster.x-k8s.io/v1alpha1
-      name: ${CLUSTER_NAME}-controlplane
+    spec:
+      infrastructureRef:
+        kind: MetalStackMachineTemplate
+        apiGroup: infrastructure.cluster.x-k8s.io
+        name: ${CLUSTER_NAME}-controlplane
+      deletion:
+        nodeDrainTimeoutSeconds: 600
   kubeadmConfigSpec:
     format: ignition
     clusterConfiguration:
       controllerManager:
         extraArgs:
-          cloud-provider: external
+          - name: cloud-provider
+            value: external
     initConfiguration:
       localAPIEndpoint:
         advertiseAddress: 127.0.0.1
         bindPort: 443
       nodeRegistration:
         kubeletExtraArgs:
-          cloud-provider: external
+          - name: cloud-provider
+            value: external
     joinConfiguration:
       controlPlane:
         localAPIEndpoint:
@@ -150,7 +152,8 @@ spec:
           bindPort: 443
       nodeRegistration:
         kubeletExtraArgs:
-          cloud-provider: external
+          - name: cloud-provider
+            value: external
     files:
       - path: /etc/kubernetes/manifests/kubevip.yaml
         owner: root:root
@@ -214,7 +217,7 @@ spec:
               name: kubeconfig
 
 ---
-apiVersion: cluster.x-k8s.io/v1beta1
+apiVersion: cluster.x-k8s.io/v1beta2
 kind: MachineDeployment
 metadata:
   name: ${CLUSTER_NAME}-md-0
@@ -234,20 +237,21 @@ spec:
         cluster.x-k8s.io/cluster-name: ${CLUSTER_NAME}
         nodepool: nodepool-0
     spec:
-      nodeDrainTimeout: 120s
       clusterName: ${CLUSTER_NAME}
       version: "${KUBERNETES_VERSION}"
       bootstrap:
         configRef:
           name: ${CLUSTER_NAME}-md-0
-          apiVersion: bootstrap.cluster.x-k8s.io/v1beta1
+          apiGroup: bootstrap.cluster.x-k8s.io
           kind: KubeadmConfigTemplate
       infrastructureRef:
         name: ${CLUSTER_NAME}-worker
-        apiVersion: infrastructure.cluster.x-k8s.io/v1beta1
+        apiGroup: infrastructure.cluster.x-k8s.io
         kind: MetalStackMachineTemplate
+      deletion:
+        nodeDrainTimeoutSeconds: 120
 ---
-apiVersion: bootstrap.cluster.x-k8s.io/v1beta1
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
 kind: KubeadmConfigTemplate
 metadata:
   name: ${CLUSTER_NAME}-md-0
@@ -258,11 +262,13 @@ spec:
       clusterConfiguration:
         controllerManager:
           extraArgs:
-            cloud-provider: external
+            - name: cloud-provider
+              value: external
       joinConfiguration:
         nodeRegistration:
           kubeletExtraArgs:
-            cloud-provider: external
+            - name: cloud-provider
+              value: external
 
 ---
 apiVersion: addons.cluster.x-k8s.io/v1alpha1
@@ -300,7 +306,105 @@ spec:
     whisker:
       enabled: false
 ---
-apiVersion: addons.cluster.x-k8s.io/v1beta1
+# node-init routes the whole podCIDR of a node to the node (route to dev lo), such that frr announces it via BGP.
+# this mitigates frr missing single pod routes (https://github.com/FRRouting/frr/issues/7299), which results in
+# unreachable pods. this is the same mitigation as used by gardener-extension-provider-metal for calico.
+apiVersion: addons.cluster.x-k8s.io/v1beta2
+kind: ClusterResourceSet
+metadata:
+  name: ${CLUSTER_NAME}-node-init
+  namespace: ${NAMESPACE}
+spec:
+  strategy: Reconcile
+  clusterSelector:
+    matchLabels:
+      cluster.metal-stack.io/cni: calico
+      cluster.x-k8s.io/cluster-name: ${CLUSTER_NAME}
+  resources:
+    - name: ${CLUSTER_NAME}-crs-node-init
+      kind: ConfigMap
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ${CLUSTER_NAME}-crs-node-init
+  namespace: ${NAMESPACE}
+data:
+  deploy.yaml: |
+    ---
+    apiVersion: v1
+    kind: ServiceAccount
+    metadata:
+      name: node-init
+      namespace: kube-system
+    ---
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRole
+    metadata:
+      name: kube-system:node-init
+    rules:
+      - apiGroups:
+          - ""
+        resources:
+          - nodes
+        verbs:
+          - watch
+          - list
+          - get
+    ---
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRoleBinding
+    metadata:
+      name: kube-system:node-init
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: ClusterRole
+      name: kube-system:node-init
+    subjects:
+      - kind: ServiceAccount
+        name: node-init
+        namespace: kube-system
+    ---
+    apiVersion: apps/v1
+    kind: DaemonSet
+    metadata:
+      name: node-init
+      namespace: kube-system
+      labels:
+        app: node-init
+    spec:
+      selector:
+        matchLabels:
+          app: node-init
+      template:
+        metadata:
+          labels:
+            app: node-init
+        spec:
+          serviceAccountName: node-init
+          containers:
+            - name: node-init
+              image: ghcr.io/metal-stack/node-init:v0.1.8
+              env:
+                - name: KUBE_NODE_NAME
+                  valueFrom:
+                    fieldRef:
+                      apiVersion: v1
+                      fieldPath: spec.nodeName
+              securityContext:
+                capabilities:
+                  add:
+                    - NET_ADMIN
+          hostNetwork: true
+          tolerations:
+            - effect: NoSchedule
+              operator: Exists
+            - key: CriticalAddonsOnly
+              operator: Exists
+            - effect: NoExecute
+              operator: Exists
+---
+apiVersion: addons.cluster.x-k8s.io/v1beta2
 kind: ClusterResourceSet
 metadata:
   name: ${CLUSTER_NAME}-metal-ccm

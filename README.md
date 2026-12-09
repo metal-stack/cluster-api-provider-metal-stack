@@ -34,7 +34,12 @@ We plan to cover more resources in the future:
 - CLI metalctl installed for communicating with the metal-api. Installation instructions can be found in the corresponding [repository](https://github.com/metal-stack/metalctl).
 - CLI clusterctl
 
-First, add the metal-stack infrastructure provider to your `clusterctl.yaml`:
+Starting with Cluster API v1.12, the metal-stack infrastructure provider is registered in `clusterctl` by default (use `clusterctl` >= v1.12), so no further provider configuration is required.
+
+<details>
+<summary>Using <code>clusterctl</code> older than v1.12</summary>
+
+Add the metal-stack infrastructure provider to your `clusterctl.yaml`:
 
 ```yaml
 # ~/.config/cluster-api/clusterctl.yaml
@@ -43,6 +48,8 @@ providers:
     url: "https://github.com/metal-stack/cluster-api-provider-metal-stack/releases/latest/download/infrastructure-components.yaml"
     type: InfrastructureProvider
 ```
+
+</details>
 
 Now, you are able to install the CAPMS into your management cluster:
 
@@ -86,7 +93,7 @@ export FIREWALL_MACHINE_IMAGE=<machine-image>
 export FIREWALL_MACHINE_SIZE=<machine-size>
 
 # generate manifest
-clusterctl generate cluster $CLUSTER_NAME --kubernetes-version v1.32.9 --infrastructure metal-stack --flavor calico
+clusterctl generate cluster $CLUSTER_NAME --kubernetes-version v1.34.5 --infrastructure metal-stack --flavor calico
 ```
 
 Apply the generated manifest from the `clusterctl` output.

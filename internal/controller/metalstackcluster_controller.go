@@ -244,10 +244,8 @@ func (r *MetalStackClusterReconciler) metalStackMachineToMetalStackCluster(log l
 		log = log.WithValues("cluster", cluster.Name)
 
 		infraCluster := &v1alpha1.MetalStackCluster{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      cluster.Spec.InfrastructureRef.Name,
-				Namespace: cluster.Namespace,
-			},
+			Name:      cluster.Spec.InfrastructureRef.Name,
+			Namespace: cluster.Namespace,
 		}
 		err = r.Client.Get(ctx, client.ObjectKeyFromObject(infraCluster), infraCluster)
 		if apierrors.IsNotFound(err) {
@@ -299,10 +297,8 @@ func (r *MetalStackClusterReconciler) metalStackFirewallToMetalStackCluster(log 
 
 		return []ctrl.Request{
 			{
-				NamespacedName: types.NamespacedName{
-					Namespace: cluster.Namespace,
-					Name:      cluster.Name,
-				},
+				Namespace: cluster.Namespace,
+				Name:      cluster.Name,
 			},
 		}
 	}
@@ -380,7 +376,7 @@ func (r *clusterReconciler) reconcile() error {
 	}
 
 	r.infraCluster.Status.Ready = true
-	r.infraCluster.Status.Initialization.Provisioned = ptr.To(true)
+	r.infraCluster.Status.Initialization.Provisioned = new(true)
 
 	return nil
 }

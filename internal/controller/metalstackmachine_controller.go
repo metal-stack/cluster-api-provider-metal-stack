@@ -30,7 +30,7 @@ import (
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/utils/ptr"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
-	capierrors "sigs.k8s.io/cluster-api/errors" //nolint:staticcheck
+	capierrors "sigs.k8s.io/cluster-api/api/deprecated/errors" //nolint:staticcheck
 	"sigs.k8s.io/cluster-api/util"
 	"sigs.k8s.io/cluster-api/util/annotations"
 	"sigs.k8s.io/cluster-api/util/conditions"
@@ -56,9 +56,13 @@ import (
 const (
 	defaultProviderMachineRequeueTime         = time.Second * 30
 	defaultControlPlaneMachineFreeRequeueTime = time.Second * 30
+	noMachineAvailableRequeueTime             = 2 * time.Minute
 )
 
-var errProviderMachineNotFound = errors.New("provider machine not found")
+var (
+	errProviderMachineNotFound = errors.New("provider machine not found")
+	errNoMachineAvailable      = errors.New("no machine available")
+)
 
 // MetalStackMachineReconciler reconciles a MetalStackMachine object
 type MetalStackMachineReconciler struct {
@@ -117,10 +121,8 @@ func (r *MetalStackMachineReconciler) Reconcile(ctx context.Context, req ctrl.Re
 	}
 
 	infraCluster := &v1alpha1.MetalStackCluster{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      cluster.Spec.InfrastructureRef.Name,
-			Namespace: cluster.Namespace,
-		},
+		Name:      cluster.Spec.InfrastructureRef.Name,
+		Namespace: cluster.Namespace,
 	}
 	err = r.Client.Get(ctx, client.ObjectKeyFromObject(infraCluster), infraCluster)
 	if apierrors.IsNotFound(err) {
@@ -351,8 +353,8 @@ func (r *machineReconciler) reconcile() (ctrl.Result, error) {
 	if r.infraMachine.Spec.ProviderID != "" {
 		m, err = r.findProviderMachine()
 		if errors.Is(err, errProviderMachineNotFound) {
-			r.infraMachine.Status.FailureReason = pointer.Pointer(capierrors.UpdateMachineError)
-			r.infraMachine.Status.FailureMessage = pointer.Pointer("machine has been deleted externally")
+			r.infraMachine.Status.FailureReason = new(capierrors.UpdateMachineError)
+			r.infraMachine.Status.FailureMessage = new("machine has been deleted externally")
 			return ctrl.Result{}, errors.New("machine has been deleted externally")
 		}
 		if err != nil {
@@ -366,6 +368,17 @@ func (r *machineReconciler) reconcile() (ctrl.Result, error) {
 		}
 	} else {
 		m, err = r.create()
+		if errors.Is(err, errNoMachineAvailable) {
+			// retry with a fixed interval as the exponential backoff on errors grows too large
+			r.log.Info("no machine available for allocation, retrying later", "size", r.infraMachine.Spec.Size, "requeue-after", noMachineAvailableRequeueTime)
+			conditions.Set(r.infraMachine, metav1.Condition{
+				Status:  metav1.ConditionFalse,
+				Type:    v1alpha1.ProviderMachineCreated,
+				Reason:  "NoMachineAvailable",
+				Message: err.Error(),
+			})
+			return ctrl.Result{RequeueAfter: noMachineAvailableRequeueTime}, nil
+		}
 		if err != nil {
 			conditions.Set(r.infraMachine, metav1.Condition{
 				Status:  metav1.ConditionFalse,
@@ -482,10 +495,8 @@ func (r *machineReconciler) delete() (ctrl.Result, error) {
 
 func (r *machineReconciler) create() (*models.V1MachineResponse, error) {
 	bootstrapSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      *r.clusterMachine.Spec.Bootstrap.DataSecretName,
-			Namespace: r.infraMachine.Namespace,
-		},
+		Name:      *r.clusterMachine.Spec.Bootstrap.DataSecretName,
+		Namespace: r.infraMachine.Namespace,
 	}
 	err := r.client.Get(r.ctx, client.ObjectKeyFromObject(bootstrapSecret), bootstrapSecret)
 	if err != nil {
@@ -496,7 +507,7 @@ func (r *machineReconciler) create() (*models.V1MachineResponse, error) {
 		ips []string
 		nws = []*models.V1MachineAllocationNetwork{
 			{
-				Autoacquire: ptr.To(true),
+				Autoacquire: new(true),
 				Networkid:   r.infraCluster.Spec.NodeNetworkID,
 			},
 		}
@@ -517,11 +528,25 @@ func (r *machineReconciler) create() (*models.V1MachineResponse, error) {
 		UserData:      string(bootstrapSecret.Data["value"]),
 		// TODO: SSHPubKeys, ...
 	}), nil)
+	if isNoMachineAvailable(err) {
+		return nil, fmt.Errorf("failed to allocate machine of size %q in partition %q: %w", r.infraMachine.Spec.Size, r.infraCluster.Spec.Partition, errNoMachineAvailable)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to allocate machine: %w", err)
 	}
 
 	return resp.Payload, nil
+}
+
+func isNoMachineAvailable(err error) bool {
+	var errResp *metalmachine.AllocateMachineDefault
+	if !errors.As(err, &errResp) || errResp.Code() != http.StatusUnprocessableEntity {
+		return false
+	}
+
+	payload := errResp.GetPayload()
+
+	return payload != nil && strings.Contains(payload.Message, "no machine available")
 }
 
 func (r *machineReconciler) getMachineStatus(mr *models.V1MachineResponse) (bool, error) {

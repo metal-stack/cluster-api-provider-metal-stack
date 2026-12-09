@@ -5,7 +5,7 @@ IMG_TAG_E2E ?= e2e
 IMG ?= ${IMG_NAME}:${IMG_TAG}
 IMG_E2E ?= ${IMG_NAME}:${IMG_TAG_E2E}
 # ENVTEST_K8S_VERSION refers to the version of kubebuilder assets to be downloaded by envtest binary.
-ENVTEST_K8S_VERSION = 1.31.0
+ENVTEST_K8S_VERSION = 1.36.2
 RELEASE_DIR ?= .release
 
 # Get the currently used golang install path (in GOPATH/bin, unless GOBIN is set)
@@ -93,7 +93,7 @@ update-test-crds:
 	go mod tidy
 	rm -rf test/external-crds
 	mkdir -p test/external-crds/cluster-api
-	cp -f $(shell go list -mod=mod -m -f '{{.Dir}}' all | grep sigs.k8s.io/cluster-api@)/config/crd/bases/* test/external-crds/cluster-api
+	cp -f $(shell go list -mod=mod -m -f '{{.Dir}}' all | grep sigs.k8s.io/cluster-api@)/core/config/crd/bases/* test/external-crds/cluster-api
 
 .PHONY: fmt
 fmt: ## Run go fmt against code.
@@ -131,7 +131,7 @@ E2E_METAL_PROJECT_ID ?= "00000000-0000-0000-0000-000000000001"
 E2E_METAL_PROJECT_NAME ?= "test"
 E2E_METAL_PARTITION ?= "mini-lab"
 E2E_METAL_PUBLIC_NETWORK ?= "internet-mini-lab"
-E2E_KUBERNETES_VERSIONS ?= "v1.32.9"
+E2E_KUBERNETES_VERSIONS ?= "v1.34.5"
 E2E_CONTROL_PLANE_MACHINE_IMAGE_PREFIX ?= "capms-ubuntu-"
 E2E_CONTROL_PLANE_MACHINE_SIZE ?= "v1-small-x86"
 E2E_WORKER_MACHINE_IMAGE_PREFIX ?= "capms-ubuntu-"
@@ -142,10 +142,13 @@ E2E_FIREWALL_NETWORKS ?= "internet-mini-lab"
 ARTIFACTS ?= "$(PWD)/_artifacts"
 E2E_DEFAULT_FLAVOR ?= "calico"
 E2E_PROVIDER_CONTRACT ?= "v1beta2"
-E2E_PROVIDER_CONTRACT_UPGRADE_FROM ?= "v1beta1"
+# Leave empty to skip the management cluster upgrade, e.g. set to "v1beta1" to init with v1beta1 providers and upgrade afterwards
+E2E_PROVIDER_CONTRACT_UPGRADE_FROM ?= ""
 E2E_PROVIDER_VERSION ?= ""
 # Can be something like: basic && !move
 E2E_LABEL_FILTER ?= ""
+# Set to "true" to keep the cluster of a failed spec for investigation, the suite is then aborted on the first failure
+E2E_ERROR_FAST ?= "false"
 
 E2E_TEMPLATES := test/e2e/frmwrk/data/clusterctl-templates
 .PHONY: test-e2e
@@ -154,8 +157,9 @@ test-e2e: manifests generate fmt vet ginkgo kustomize
 
 	$(KUSTOMIZE) build $(E2E_TEMPLATES)/upgrade --load-restrictor LoadRestrictionsNone > $(E2E_TEMPLATES)/cluster-template-upgrade.yaml
 	$(KUSTOMIZE) build $(E2E_TEMPLATES)/upgrade-workerless --load-restrictor LoadRestrictionsNone > $(E2E_TEMPLATES)/cluster-template-upgrade-workerless.yaml
-	
-	@KUBECONFIG=$(E2E_KUBECONFIG) \
+
+	@PATH="$(LOCALBIN):$$PATH" \
+	KUBECONFIG=$(E2E_KUBECONFIG) \
 	METAL_API_URL=$(E2E_METAL_API_URL) \
 	METAL_API_HMAC=$(E2E_METAL_API_HMAC) \
 	METAL_API_HMAC_AUTH_TYPE=$(E2E_METAL_API_HMAC_AUTH_TYPE) \
@@ -165,6 +169,7 @@ test-e2e: manifests generate fmt vet ginkgo kustomize
 	METAL_PUBLIC_NETWORK=$(E2E_METAL_PUBLIC_NETWORK) \
 	E2E_KUBERNETES_VERSIONS=$(E2E_KUBERNETES_VERSIONS) \
 	E2E_CONTROL_PLANE_MACHINE_IMAGE_PREFIX=$(E2E_CONTROL_PLANE_MACHINE_IMAGE_PREFIX) \
+	E2E_IMAGE=$(IMG_E2E) \
 	CONTROL_PLANE_MACHINE_SIZE=$(E2E_CONTROL_PLANE_MACHINE_SIZE) \
 	E2E_WORKER_MACHINE_IMAGE_PREFIX=$(E2E_WORKER_MACHINE_IMAGE_PREFIX) \
 	WORKER_MACHINE_SIZE=$(E2E_WORKER_MACHINE_SIZE) \
@@ -172,6 +177,7 @@ test-e2e: manifests generate fmt vet ginkgo kustomize
 	FIREWALL_SIZE=$(E2E_FIREWALL_SIZE) \
 	FIREWALL_NETWORKS=$(E2E_FIREWALL_NETWORKS) \
 	ARTIFACTS=$(ARTIFACTS) \
+	E2E_ERROR_FAST=$(E2E_ERROR_FAST) \
 	E2E_DEFAULT_FLAVOR=$(E2E_DEFAULT_FLAVOR) \
 	PROVIDER_CONTRACT=$(E2E_PROVIDER_CONTRACT) \
 	PROVIDER_CONTRACT_UPGRADE_FROM=$(E2E_PROVIDER_CONTRACT_UPGRADE_FROM) \
@@ -286,10 +292,10 @@ GOLANGCI_LINT = $(LOCALBIN)/golangci-lint
 
 ## Tool Versions
 KUSTOMIZE_VERSION ?= v5.4.3
-CONTROLLER_TOOLS_VERSION ?= v0.16.4
-ENVTEST_VERSION ?= release-0.19
-GOLANGCI_LINT_VERSION ?= v2.5.0
-GINKGO_VERSION ?= v2.23.4
+CONTROLLER_TOOLS_VERSION ?= v0.21.0
+ENVTEST_VERSION ?= release-0.24
+GOLANGCI_LINT_VERSION ?= v2.15.0
+GINKGO_VERSION ?= v2.33.0
 
 .PHONY: kustomize
 kustomize: $(KUSTOMIZE) ## Download kustomize locally if necessary.

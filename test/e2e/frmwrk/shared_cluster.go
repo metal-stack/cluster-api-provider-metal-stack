@@ -148,7 +148,7 @@ func (e2e *E2ECluster) SetupControlPlaneIP(ctx context.Context) {
 			fmt.Sprintf("%s=%s.%s", capmsv1alpha1.TagInfraClusterResource, e2e.NamespaceName, e2e.ClusterName),
 			fmt.Sprintf("%s=%s", "e2e-test", e2e.SpecName),
 		},
-		Networkid: ptr.To(e2e.E2EContext.Environment.publicNetwork),
+		Networkid: new(e2e.E2EContext.Environment.publicNetwork),
 		Type:      ptr.To(metalmodels.V1IPAllocateRequestTypeStatic),
 	}
 
@@ -292,7 +292,6 @@ func (ec *E2ECluster) Dump(ctx context.Context) {
 	framework.DumpResourcesForCluster(ctx, framework.DumpResourcesForClusterInput{
 		Lister:  ec.E2EContext.Environment.Bootstrap.GetClient(),
 		LogPath: path.Join(ec.E2EContext.Environment.artifactsPath, "clusters", ec.Refs.Cluster.Namespace+"_"+ec.Refs.Cluster.Name),
-		Cluster: ec.Refs.Cluster,
 		Resources: []framework.DumpNamespaceAndGVK{
 			{
 				GVK:       clusterv1.GroupVersion.WithKind("Cluster"),

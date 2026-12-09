@@ -45,11 +45,9 @@ var _ = Describe("High Availability Cluster", Ordered, Label("ha"), func() {
 				Expect(ec).ToNot(BeNil())
 			})
 
-			It("delete cluster", Label("ha", "teardown"), func() {
-				if ec == nil {
-					Skip("E2ECluster not initialized, skipping teardown")
-				}
-				ec.Teardown(ctx)
+			// AfterAll also runs when a spec failed, whereas following specs of an ordered container are skipped
+			AfterAll(func() {
+				teardownE2ECluster(ec, "ha")
 			})
 		})
 	}
