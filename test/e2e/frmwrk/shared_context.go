@@ -81,6 +81,11 @@ func overrideE2EImage(cfg *clusterctl.E2EConfig) {
 		return
 	}
 
+	// TODO: remove again, just temporary workaround
+	if !strings.Contains(img, ":") {
+		img = "ghcr.io/metal-stack/cluster-api-metal-stack-controller:" + img
+	}
+
 	// images to be loaded into the kind bootstrap cluster (pulled first if not present locally)
 	for i := range cfg.Images {
 		if cfg.Images[i].Name == e2eDefaultImage {
