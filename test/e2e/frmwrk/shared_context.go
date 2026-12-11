@@ -66,7 +66,8 @@ func NewE2EContext(options ...Option) *E2EContext {
 func (e2e *E2EContext) envOrVar(name string) string {
 	val := os.Getenv(name)
 	if val == "" {
-		val = e2e.E2EConfig.GetVariableOrEmpty(name)
+		// not using GetVariableOrEmpty as it returns an empty env var instead of the config value
+		val = e2e.E2EConfig.Variables[name]
 	}
 	Expect(val).ToNot(BeEmpty(), fmt.Sprintf("%s must be set in e2e config or environment", name))
 
